@@ -22,6 +22,12 @@ DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
         'NAME': 'db.sqlite3',
+    },
+    'archive': {
+        'ENGINE': 'django.db.backends.sqlite3',
+        'NAME': ':memory:',
+        # Historical data migration 0008 unconditionally targets default.
+        'TEST': {'MIGRATE': False},
     }
 }
 

@@ -2,12 +2,14 @@ import hashlib
 import random
 import string
 import warnings
+from copy import copy
 from typing import (
     Any, Dict, ItemsView, Iterator, KeysView, List, Optional, TYPE_CHECKING, Tuple, Type, Union, ValuesView)
 
 from django.conf import settings
 from django.contrib.contenttypes.models import ContentType
 from django.core import serializers
+from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
 from django.db.models import Model, QuerySet
 from django.db.models.fields import Field
@@ -17,7 +19,7 @@ from gdpr.fields import Fields
 from gdpr.models import AnonymizedData, LegalReason
 from gdpr.utils import (
     get_field_or_none, get_reversion_version_model, get_all_parent_objects, get_all_obj_and_parent_versions,
-    get_all_obj_and_parent_versions_queryset_list, get_reversion_local_field_dict
+    get_reversion_database, get_reversion_local_field_dict, get_reversion_versions
 )
 
 if TYPE_CHECKING:
@@ -140,8 +142,8 @@ class ModelAnonymizerBase(BaseAnonymizer, metaclass=ModelAnonymizerMeta):
 
     def delete_reversion(self, obj, anonymization: bool):
         if anonymization:
-            for qs in get_all_obj_and_parent_versions_queryset_list(obj):
-                qs.delete()
+            for instance in [*get_all_parent_objects(obj), obj]:
+                get_reversion_versions(instance, model_db=obj._state.db).delete()
 
     def get_encryption_key(self, obj) -> str:
         if not self.is_reversible(obj):
@@ -224,7 +226,7 @@ class ModelAnonymizerBase(BaseAnonymizer, metaclass=ModelAnonymizerMeta):
             (local_obj,),
             fields=version_fields
         )
-        version.save()
+        version.save(using=version._state.db)
 
     def anonymize_qs(self, qs: QuerySet) -> None:
         raise NotImplementedError()
@@ -438,9 +440,16 @@ class DeleteModelAnonymizer(ModelAnonymizer):
         if self.DELETE_FIELD_NAME in parsed_fields.local_fields and anonymization is True:
             self.update_related_fields(parsed_fields, obj, legal_reason, purpose, anonymization)
 
-            obj.__class__.objects.filter(pk=obj.pk).delete()
+            target = obj.__class__.objects.filter(pk=obj.pk)
+            using = target.select_for_update().db
+            target.using(using).delete()
 
             if self.Meta.delete_reversion:  # type: ignore
+                # A replica-loaded instance can have a different source alias.
+                # Keep the caller's instance intact and the public hook unchanged.
+                if obj._state.db != using:
+                    obj = copy(obj)
+                    obj._state.db = using
                 self.delete_reversion(obj, anonymization)
 
         elif self.DELETE_FIELD_NAME in parsed_fields.local_fields:
@@ -450,4 +459,20 @@ class DeleteModelAnonymizer(ModelAnonymizer):
             super().update_obj(obj, legal_reason, purpose, parsed_fields, base_encryption_key, anonymization)
 
     def anonymize_qs(self, qs):
-        qs.delete()
+        if not self.Meta.delete_reversion:
+            qs.delete()
+            return
+
+        # Reversion stores the source alias in Version.db independently of
+        # the connection holding the revision. Both deletes must commit together.
+        batch = qs.select_for_update()
+        using = batch.db
+        if get_reversion_database() != using:
+            raise ImproperlyConfigured('Batch deletion requires reversion and model writes on the same database.')
+
+        with transaction.atomic(using=using):
+            keys = []
+            for obj in batch.using(using).iterator():
+                self.delete_reversion(obj, anonymization=True)
+                keys.append(obj.pk)
+            qs.using(using).filter(pk__in=keys).delete()
