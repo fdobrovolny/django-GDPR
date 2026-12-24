@@ -7,11 +7,24 @@ For brief overview you can check example app in `tests` directory.
 
 ## Compatibility and upgrades
 
-The 0.3.x maintenance line targets Django 4.2.30 on Python 3.8–3.12.
-It is a migration bridge for existing deployments. Django 4.2 reached
+The 0.4.x development line tests these combinations with the latest patch
+release in each Django series.
+
+| Django | Python |
+| --- | --- |
+| 5.2 LTS | 3.10–3.14 |
+| 6.0 | 3.12–3.14 |
+| 6.1 | 3.12–3.15 |
+
+Django 6.2 development snapshots run in a separate, nonblocking job.
+The dependency range allows testing them. Support depends on the stable
+release passing the suite. See the [Django Python compatibility table](https://docs.djangoproject.com/en/6.1/faq/install/)
+for minimum patch versions when using a newer Python.
+
+For migrations from older deployments, 0.3.x targets Django 4.2 and
+0.2.x is reserved for exceptional historical backports. Django 4.2 reached
 [end of extended support](https://www.djangoproject.com/download/) on April 7, 2026.
 Library maintenance cannot provide upstream Django or Python security fixes.
-Plan to move to the 0.4.x line on a supported Django release.
 
 Use the existing migration history and run `python manage.py migrate` as usual.
 Keep the same GDPR keys and anonymizer configuration across upgrades. The
@@ -30,7 +43,7 @@ uses an in-memory database to upgrade populated historical tables.
 Install django-gdpr with pip:
 
 ```bash
-python -m pip install "django-gdpr>=0.3,<0.4"
+python -m pip install "django-gdpr>=0.4,<0.5"
 ```
 
 Add gdpr to your `INSTALLED_APPS`:

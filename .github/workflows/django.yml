@@ -11,13 +11,40 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python: ['3.8', '3.9', '3.10', '3.11', '3.12']
+        python: ['3.10', '3.11', '3.12', '3.13', '3.14']
+        django: ['5.2', '6.0', '6.1']
+        exclude:
+          - {django: '6.0', python: '3.10'}
+          - {django: '6.0', python: '3.11'}
+          - {django: '6.1', python: '3.10'}
+          - {django: '6.1', python: '3.11'}
+        include:
+          - {django: '6.1', python: '3.15'}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
-      - run: python -m pip install . -r test_requirements.txt "Django==4.2.*"
+      - run: python -m pip install . -r test_requirements.txt "Django==${{ matrix.django }}.*"
+      - run: python -m pip check
+      - run: python manage.py makemigrations gdpr --check --dry-run
+      - run: python -m tests.check_migrations
+      - run: python runtests.py
+
+  django-development:
+    runs-on: ubuntu-22.04
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.12', '3.13', '3.14', '3.15']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install . -r test_requirements.txt "Django @ https://github.com/django/django/archive/refs/heads/main.zip"
+      - run: python -c "import django; print(django.VERSION); assert django.VERSION[:2] == (6, 2)"
       - run: python -m pip check
       - run: python manage.py makemigrations gdpr --check --dry-run
       - run: python -m tests.check_migrations
