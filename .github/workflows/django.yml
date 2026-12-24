@@ -7,7 +7,7 @@ permissions:
 
 jobs:
   test:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
@@ -27,12 +27,17 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: python -m pip install . -r test_requirements.txt "Django==${{ matrix.django }}.*"
       - run: python -m pip check
+      - name: Install and verify GeoDjango libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gdal-bin
+          python -c "from django.contrib.gis.geos import Point; print(Point(1, 1))"
       - run: python manage.py makemigrations gdpr --check --dry-run
       - run: python -m tests.check_migrations
       - run: python runtests.py
 
   django-development:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     continue-on-error: true
     strategy:
       fail-fast: false
@@ -46,6 +51,11 @@ jobs:
       - run: python -m pip install . -r test_requirements.txt "Django @ https://github.com/django/django/archive/refs/heads/main.zip"
       - run: python -c "import django; print(django.VERSION); assert django.VERSION[:2] == (6, 2)"
       - run: python -m pip check
+      - name: Install and verify GeoDjango libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gdal-bin
+          python -c "from django.contrib.gis.geos import Point; print(Point(1, 1))"
       - run: python manage.py makemigrations gdpr --check --dry-run
       - run: python -m tests.check_migrations
       - run: python runtests.py
