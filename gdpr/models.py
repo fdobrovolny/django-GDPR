@@ -21,7 +21,16 @@ if TYPE_CHECKING:
 
 
 class AuditModel(models.Model):
-    """Keep the original audit columns and fluent model operations."""
+    """Preserve the audit fields and model helpers inherited from django-chamber 0.6.17.
+
+    GDPR models used to inherit from Chamber's SmartModel. Its change(),
+    change_and_save() and refresh_from_db() methods returned the instance.
+    Django's refresh_from_db() returns None, so we return self explicitly to
+    keep calls such as legal_reason.refresh_from_db().changed_at working.
+
+    See the original SmartModel implementation:
+    https://github.com/druids/django-chamber/blob/0.6.17/chamber/models/base.py#L314-L345
+    """
 
     created_at = models.DateTimeField(_('created at'), auto_now_add=True, db_index=True)
     changed_at = models.DateTimeField(_('changed at'), auto_now=True, db_index=True)
