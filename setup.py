@@ -1,6 +1,6 @@
 import os
-
 from runpy import run_path
+
 from setuptools import find_packages, setup
 
 
@@ -18,17 +18,13 @@ setup(
     author_email='matllubos@gmail.com',
     url='https://github.com/druids/django-GDPR',
     license='MIT',
-    python_requires='>=3.8',
-    include_package_data=True,
+    python_requires='>=3.8,<3.13',
+    package_data={'gdpr': ['locale/*/LC_MESSAGES/*.mo', 'locale/*/LC_MESSAGES/*.po']},
     packages=find_packages(include=['gdpr', 'gdpr.*']),
     classifiers=[
         'Development Status :: 3 - Alpha',
         'Framework :: Django',
         'Framework :: Django :: 4.2',
-        'Framework :: Django :: 5.2',
-        'Framework :: Django :: 6.0',
-        'Framework :: Django :: 6.1',
-        'License :: OSI Approved :: MIT License',
         'Operating System :: OS Independent',
         'Programming Language :: Python',
         'Programming Language :: Python :: 3.8',
@@ -36,15 +32,12 @@ setup(
         'Programming Language :: Python :: 3.10',
         'Programming Language :: Python :: 3.11',
         'Programming Language :: Python :: 3.12',
-        'Programming Language :: Python :: 3.13',
-        'Programming Language :: Python :: 3.14',
-        'Programming Language :: Python :: 3.15',
         'Programming Language :: Python :: 3 :: Only',
         'Intended Audience :: Developers',
         'Topic :: Internet :: WWW/HTTP :: Dynamic Content',
     ],
     install_requires=[
-        'Django>=4.2,<6.3',
+        'Django>=4.2.30,<4.3',
         'python-dateutil>=2.8.2',
         'tqdm>=4.28.1',
         'pyaes>=1.6.1',
