@@ -8,8 +8,6 @@ from django.db.models import Q
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
-from chamber.models import SmartModel
-
 from typing import TYPE_CHECKING, Iterable, Optional, Type
 
 from enumfields import IntegerEnumField
@@ -20,6 +18,40 @@ from .loading import purpose_register
 
 if TYPE_CHECKING:
     from gdpr.purposes.default import AbstractPurpose
+
+
+class AuditModel(models.Model):
+    """Keep the original audit columns and fluent model operations."""
+
+    created_at = models.DateTimeField(_('created at'), auto_now_add=True, db_index=True)
+    changed_at = models.DateTimeField(_('changed at'), auto_now=True, db_index=True)
+
+    class Meta:
+        abstract = True
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def change(self, **fields):
+        valid_names = {name for field in self._meta.fields for name in (field.name, field.attname)}
+        for name, value in fields.items():
+            if name != 'pk' and name not in valid_names:
+                raise ValueError(f"'{name}' is an invalid field name")
+            setattr(self, name, value)
+        return self
+
+    def change_and_save(self, update_only_changed_fields=False, **fields):
+        self.change(**fields)
+        if update_only_changed_fields and not self._state.adding:
+            self.save(update_fields={*fields, 'changed_at'})
+        else:
+            self.save()
+        return self
+
+    def refresh_from_db(self, *args, **kwargs):
+        super().refresh_from_db(*args, **kwargs)
+        return self
 
 
 class LegalReasonManager(models.Manager):
@@ -181,7 +213,7 @@ class LegalReasonQuerySet(models.QuerySet):
         )
 
 
-class LegalReason(SmartModel):
+class LegalReason(AuditModel):
     objects = LegalReasonManager.from_queryset(LegalReasonQuerySet)()
 
     issued_at = models.DateTimeField(
@@ -276,7 +308,7 @@ class LegalReason(SmartModel):
             self._deanonymize_obj()
 
 
-class LegalReasonRelatedObject(SmartModel):
+class LegalReasonRelatedObject(AuditModel):
     legal_reason = models.ForeignKey(
         LegalReason,
         verbose_name=_('legal reason'),
@@ -322,7 +354,7 @@ class AnonymizedDataQuerySet(models.QuerySet):
         )
 
 
-class AnonymizedData(SmartModel):
+class AnonymizedData(AuditModel):
     objects = models.Manager.from_queryset(AnonymizedDataQuerySet)()
 
     field = models.CharField(

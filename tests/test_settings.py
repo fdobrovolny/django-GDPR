@@ -8,7 +8,6 @@ INSTALLED_APPS = [
     "django.contrib.contenttypes",
     "gdpr",
     "tests",
-    "django_extensions",
     # Requirements for django-reversion below
     "django.contrib.auth",
     "django.contrib.admin",
@@ -59,6 +58,7 @@ MIDDLEWARE = MIDDLEWARE_CLASSES = (
 )
 
 USE_TZ = True
+DEFAULT_AUTO_FIELD = "django.db.models.AutoField"
 
 # Old legacy settings
 # @TODO: Replace

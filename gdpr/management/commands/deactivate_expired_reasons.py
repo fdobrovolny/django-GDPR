@@ -1,13 +1,10 @@
 import logging
 
+from django.conf import settings
 from django.core.management.base import BaseCommand
+from tqdm import tqdm
 
 from gdpr.models import LegalReason
-
-from chamber.utils.tqdm import tqdm
-
-from django.conf import settings
-from django.db import transaction
 
 
 logger = logging.getLogger(getattr(settings, 'GDPR_DEACTIVATE_EXPIRED_REASONS_LOGGER', __name__))
