@@ -1,4 +1,5 @@
-from collections import OrderedDict, _OrderedDictItemsView, _OrderedDictKeysView, _OrderedDictValuesView
+from collections import OrderedDict
+from collections.abc import ItemsView, KeysView, ValuesView
 from importlib import import_module
 from typing import TYPE_CHECKING, Any, Generic, Iterator, Optional, Type, TypeVar, Union
 
@@ -6,7 +7,6 @@ from django.apps import apps
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 from django.db.models import Model
-from django.utils.encoding import force_text
 
 from .utils import str_to_class
 
@@ -33,9 +33,9 @@ class AppLoader(BaseLoader):
                 continue
             try:
                 import_module(f'{app.name}.{self.module_name}')
-            except ImportError as ex:
-                if force_text(ex) != f'No module named \'{app.name}.{self.module_name}\'':
-                    raise ex
+            except ModuleNotFoundError as ex:
+                if ex.name != f'{app.name}.{self.module_name}':
+                    raise
 
 
 class SettingsListLoader(BaseLoader):
@@ -127,17 +127,17 @@ class BaseRegister(Generic[K, V]):
 
         return self.register_dict[key]
 
-    def keys(self) -> "_OrderedDictKeysView[K]":
+    def keys(self) -> "KeysView[K]":
         self._import_objects_once()
 
         return self.register_dict.keys()
 
-    def items(self) -> "_OrderedDictItemsView[K, V]":
+    def items(self) -> "ItemsView[K, V]":
         self._import_objects_once()
 
         return self.register_dict.items()
 
-    def values(self) -> "_OrderedDictValuesView[V]":
+    def values(self) -> "ValuesView[V]":
         self._import_objects_once()
 
         return self.register_dict.values()

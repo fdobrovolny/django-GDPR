@@ -1,6 +1,6 @@
 import os
+from runpy import run_path
 
-from gdpr.version import get_version
 from setuptools import find_packages, setup
 
 
@@ -12,39 +12,37 @@ setup(
     name='django-GDPR',
     long_description=read('README.md'),
     long_description_content_type='text/markdown',
-    version=get_version(),
+    version=run_path('gdpr/version.py')['get_version'](),
     description='Library for GDPR implementation',
     author='Druids',
     author_email='matllubos@gmail.com',
     url='https://github.com/druids/django-GDPR',
     license='MIT',
-    package_dir={'gdpr': 'gdpr'},
-    include_package_data=True,
-    packages=find_packages(),
+    python_requires='>=3.8,<3.13',
+    package_data={'gdpr': ['locale/*/LC_MESSAGES/*.mo', 'locale/*/LC_MESSAGES/*.po']},
+    packages=find_packages(include=['gdpr', 'gdpr.*']),
     classifiers=[
         'Development Status :: 3 - Alpha',
         'Framework :: Django',
-        'Framework :: Django :: 1.10',
-        'Framework :: Django :: 1.11',
-        'Framework :: Django :: 2.0',
-        'Framework :: Django :: 2.1',
-        'Intended Audience :: Developers',
-        'License :: OSI Approved :: MIT License',
+        'Framework :: Django :: 4.2',
         'Operating System :: OS Independent',
         'Programming Language :: Python',
-        'Programming Language :: Python :: 3.6',
-        'Programming Language :: Python :: 3.7',
+        'Programming Language :: Python :: 3.8',
+        'Programming Language :: Python :: 3.9',
+        'Programming Language :: Python :: 3.10',
+        'Programming Language :: Python :: 3.11',
+        'Programming Language :: Python :: 3.12',
         'Programming Language :: Python :: 3 :: Only',
         'Intended Audience :: Developers',
         'Topic :: Internet :: WWW/HTTP :: Dynamic Content',
     ],
     install_requires=[
-        'django>=2.2,<4.0',
-        'django-chamber>=0.6.6',
+        'Django>=4.2.30,<4.3',
+        'python-dateutil>=2.8.2',
         'tqdm>=4.28.1',
         'pyaes>=1.6.1',
         'unidecode',
-        'django-choice-enumfields>=1.1.0',
+        'django-choice-enumfields>=1.1.3',
     ],
     zip_safe=False,
 )

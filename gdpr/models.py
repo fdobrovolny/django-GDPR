@@ -8,8 +8,6 @@ from django.db.models import Q
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
-from chamber.models import SmartModel
-
 from typing import TYPE_CHECKING, Iterable, Optional, Type
 
 from enumfields import IntegerEnumField
@@ -20,6 +18,74 @@ from .loading import purpose_register
 
 if TYPE_CHECKING:
     from gdpr.purposes.default import AbstractPurpose
+
+
+class AuditModel(models.Model):
+    """Preserve the audit fields and model helpers inherited from django-chamber 0.6.17.
+
+    GDPR models used to inherit from Chamber's SmartModel. Its change(),
+    change_and_save() and refresh_from_db() methods returned the instance.
+    Django's refresh_from_db() returns None, so we return self explicitly to
+    keep calls such as legal_reason.refresh_from_db().changed_at working.
+
+    See the original SmartModel implementation:
+    https://github.com/druids/django-chamber/blob/0.6.17/chamber/models/base.py#L314-L345
+    """
+
+    created_at = models.DateTimeField(_('created at'), auto_now_add=True, db_index=True)
+    changed_at = models.DateTimeField(_('changed at'), auto_now=True, db_index=True)
+
+    class Meta:
+        abstract = True
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._saved_values = {}
+        self._remember_values()
+
+    def _remember_values(self, fields=None):
+        # Read raw values so deferred fields stay deferred and foreign keys
+        # are compared by ID. Partial writes leave other edits pending.
+        for field in self._meta.concrete_fields:
+            if field.primary_key or field.attname not in self.__dict__:
+                continue
+            if fields is None or field.name in fields or field.attname in fields:
+                self._saved_values[field.attname] = self.__dict__[field.attname]
+
+    def save(self, force_insert=False, force_update=False, using=None, update_fields=None):
+        if update_fields is not None:
+            update_fields = frozenset(update_fields)
+        self.full_clean()
+        super().save(force_insert, force_update, using, update_fields)
+        self._remember_values(update_fields)
+
+    def change(self, **fields):
+        valid_names = {name for field in self._meta.fields for name in (field.name, field.attname)}
+        for name, value in fields.items():
+            if name != 'pk' and name not in valid_names:
+                raise ValueError(f"'{name}' is an invalid field name")
+            setattr(self, name, value)
+        return self
+
+    def change_and_save(self, update_only_changed_fields=False, **fields):
+        self.change(**fields)
+        if update_only_changed_fields and not self._state.adding:
+            changed = {
+                field.attname for field in self._meta.concrete_fields
+                if not field.primary_key and field.attname in self.__dict__
+                and self.__dict__[field.attname] != self._saved_values.get(field.attname, models.DEFERRED)
+            }
+            self.save(update_fields=changed | {'changed_at'})
+        else:
+            self.save()
+        return self
+
+    def refresh_from_db(self, using=None, fields=None):
+        if fields is not None:
+            fields = set(fields)
+        super().refresh_from_db(using=using, fields=fields)
+        self._remember_values(fields)
+        return self
 
 
 class LegalReasonManager(models.Manager):
@@ -181,7 +247,7 @@ class LegalReasonQuerySet(models.QuerySet):
         )
 
 
-class LegalReason(SmartModel):
+class LegalReason(AuditModel):
     objects = LegalReasonManager.from_queryset(LegalReasonQuerySet)()
 
     issued_at = models.DateTimeField(
@@ -276,7 +342,7 @@ class LegalReason(SmartModel):
             self._deanonymize_obj()
 
 
-class LegalReasonRelatedObject(SmartModel):
+class LegalReasonRelatedObject(AuditModel):
     legal_reason = models.ForeignKey(
         LegalReason,
         verbose_name=_('legal reason'),
@@ -322,7 +388,7 @@ class AnonymizedDataQuerySet(models.QuerySet):
         )
 
 
-class AnonymizedData(SmartModel):
+class AnonymizedData(AuditModel):
     objects = models.Manager.from_queryset(AnonymizedDataQuerySet)()
 
     field = models.CharField(

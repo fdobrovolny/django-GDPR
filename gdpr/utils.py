@@ -1,6 +1,7 @@
 from typing import Any, List, Type
 
 from django.core.exceptions import FieldDoesNotExist
+from django.db import router
 from django.db.models import Model, QuerySet
 
 
@@ -49,11 +50,17 @@ Enable support for druids reversion fork
 """
 
 
-def get_reversion_versions(obj: Any) -> QuerySet:
-    from reversion.models import Version
-    from django.contrib.contenttypes.models import ContentType
+def get_reversion_database() -> str:
+    # django-reversion writes both Revision and Version on the Revision connection.
+    from reversion.models import Revision
 
-    return Version.objects.get_for_object(obj)
+    return router.db_for_write(Revision)
+
+
+def get_reversion_versions(obj: Any, model_db=None) -> QuerySet:
+    from reversion.models import Version
+
+    return Version.objects.using(get_reversion_database()).get_for_object(obj, model_db=model_db)
 
 
 def get_reversion_version_model(version) -> Type[Model]:
@@ -97,9 +104,8 @@ def get_all_parent_objects(obj: Model) -> List[Model]:
 
 def get_all_obj_and_parent_versions_queryset_list(obj: Model) -> List[QuerySet]:
     """Return list of object and its parent version querysets"""
-    from gdpr.utils import get_reversion_versions
-
-    return [get_reversion_versions(i) for i in get_all_parent_objects(obj)] + [get_reversion_versions(obj)]
+    model_db = router.db_for_write(type(obj), instance=obj)
+    return [get_reversion_versions(instance, model_db) for instance in [*get_all_parent_objects(obj), obj]]
 
 
 def get_all_obj_and_parent_versions(obj: Model) -> List[Model]:

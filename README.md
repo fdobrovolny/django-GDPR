@@ -1,16 +1,36 @@
-# Django-GDPR [![Build Status](https://travis-ci.org/BrnoPCmaniak/django-GDPR.svg?branch=develop)](https://travis-ci.org/BrnoPCmaniak/django-GDPR)
+# Django-GDPR
 
 This library enables you to store user's consent for data retention easily
 and to anonymize/deanonymize user's data accordingly.
 
 For brief overview you can check example app in `tests` directory.
 
+## Compatibility and upgrades
+
+The 0.3.x maintenance line targets Django 4.2.30 on Python 3.8–3.12.
+It is a migration bridge for existing deployments. Django 4.2 reached
+[end of extended support](https://www.djangoproject.com/download/) on April 7, 2026.
+Library maintenance cannot provide upstream Django or Python security fixes.
+Plan to move to the 0.4.x line on a supported Django release.
+
+Use the existing migration history and run `python manage.py migrate` as usual.
+Keep the same GDPR keys and anonymizer configuration across upgrades. The
+historical primary keys, consent states and audit timestamps are unchanged.
+The models now use Django validation and raise `ValidationError`. Applications
+using Chamber-specific signals, change tracking or `PersistenceException`
+should review those integrations. The `change()`, `change_and_save()` and
+chainable `refresh_from_db()` helpers remain available.
+
+For a source checkout, install with `python -m pip install . -r test_requirements.txt`.
+Run `python runtests.py` and `python -m tests.check_migrations`. The latter
+uses an in-memory database to upgrade populated historical tables.
+
 # Quickstart
 
 Install django-gdpr with pip:
 
 ```bash
-pip install django-gdpr
+python -m pip install "django-gdpr>=0.3,<0.4"
 ```
 
 Add gdpr to your `INSTALLED_APPS`:

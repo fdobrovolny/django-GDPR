@@ -8,7 +8,6 @@ INSTALLED_APPS = [
     "django.contrib.contenttypes",
     "gdpr",
     "tests",
-    "django_extensions",
     # Requirements for django-reversion below
     "django.contrib.auth",
     "django.contrib.admin",
@@ -23,6 +22,12 @@ DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
         'NAME': 'db.sqlite3',
+    },
+    'archive': {
+        'ENGINE': 'django.db.backends.sqlite3',
+        'NAME': ':memory:',
+        # Historical data migration 0008 unconditionally targets default.
+        'TEST': {'MIGRATE': False},
     }
 }
 
@@ -59,6 +64,7 @@ MIDDLEWARE = MIDDLEWARE_CLASSES = (
 )
 
 USE_TZ = True
+DEFAULT_AUTO_FIELD = "django.db.models.AutoField"
 
 # Old legacy settings
 # @TODO: Replace
